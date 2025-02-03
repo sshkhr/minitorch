@@ -179,8 +179,9 @@ def test_sum_distribute(ls1: List[float], ls2: List[float]) -> None:
     Write a test that ensures that the sum of `ls1` plus the sum of `ls2`
     is the same as the sum of each element of `ls1` plus each element of `ls2`.
     """
-    # TODO: Implement for Task 0.3.
-    raise NotImplementedError('Need to implement for Task 0.3')
+    reduce_sum_addition = sum(ls1) + sum(ls2)
+    reduced_mapped_sum = sum(addLists(ls1, ls2))
+    assert_close(reduce_sum_addition, reduced_mapped_sum)
 
 
 @pytest.mark.task0_3
