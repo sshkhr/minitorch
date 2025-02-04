@@ -21,6 +21,11 @@ class Graph:
 
 
 def simple(N: int) -> Graph:
+    """
+    Simple dataset with two classes. 
+    Linearly separable with decision boundary
+    parallel to y-axis.
+    """
     X = make_pts(N)
     y = []
     for x_1, x_2 in X:
@@ -30,6 +35,11 @@ def simple(N: int) -> Graph:
 
 
 def diag(N: int) -> Graph:
+    """
+    Diagonally oriented dataset with two classes. 
+    Linearly separable with decision boundary
+    parallel to y=x.
+    """
     X = make_pts(N)
     y = []
     for x_1, x_2 in X:
@@ -39,6 +49,12 @@ def diag(N: int) -> Graph:
 
 
 def split(N: int) -> Graph:
+    """
+    Split dataset with two classes.
+    Not Linearly separable in 2D.
+    Requires two linear decision boundaries in 2D,
+    or one linear decision boundary in a 3D projection.
+    """
     X = make_pts(N)
     y = []
     for x_1, x_2 in X:
@@ -48,6 +64,11 @@ def split(N: int) -> Graph:
 
 
 def xor(N: int) -> Graph:
+    """
+    XOR dataset with two classes.
+    Not Linearly separable in 2D.
+    Requires a non-linear decision boundary.
+    """
     X = make_pts(N)
     y = []
     for x_1, x_2 in X:
@@ -57,6 +78,11 @@ def xor(N: int) -> Graph:
 
 
 def circle(N: int) -> Graph:
+    """
+    Circle dataset with two classes.
+    Not Linearly separable in 2D.
+    Requires a circlar decision boundary.
+    """
     X = make_pts(N)
     y = []
     for x_1, x_2 in X:
@@ -67,6 +93,11 @@ def circle(N: int) -> Graph:
 
 
 def spiral(N: int) -> Graph:
+    """
+    Spiral dataset with two classes.
+    Not Linearly separable in 2D.
+    Requires a spiral decision boundary.
+    """
     def x(t: float) -> float:
         return t * math.cos(t) / 20.0
 
