@@ -8,6 +8,7 @@ importlib-resources==6.4.0
 jaraco.text==3.12.1
 mypy==1.11.2
 numba==0.60.0
+numpy<2
 plotly==5.24.0
 pre-commit==3.8.0
 pydot==3.0.1
@@ -16,4 +17,4 @@ pytest-runner==6.0.1
 python-mnist==0.7
 streamlit-ace==0.1.1
 tomli==2.0.1
-torch
+torch==2.0.0
