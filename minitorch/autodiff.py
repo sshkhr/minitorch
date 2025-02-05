@@ -22,8 +22,9 @@ def central_difference(f: Any, *vals: Any, arg: int = 0, epsilon: float = 1e-6) 
     Returns:
         An approximation of $f'_i(x_0, \ldots, x_{n-1})$
     """
-    # TODO: Implement for Task 1.1.
-    raise NotImplementedError('Need to implement for Task 1.1')
+    vals_posdidf = [val if i!= arg else val+epsilon for i, val in enumerate(vals)]
+    vals_negdif = [val if i!= arg else val-epsilon for i, val in enumerate(vals)]
+    return (f(*vals_posdidf) - f(*vals_negdif))/(2*epsilon)
 
 
 variable_count = 1
@@ -61,8 +62,31 @@ def topological_sort(variable: Variable) -> Iterable[Variable]:
     Returns:
         Non-constant Variables in topological order starting from the right.
     """
-    # TODO: Implement for Task 1.4.
-    raise NotImplementedError('Need to implement for Task 1.4')
+    topo_order = []
+    mark = {}
+
+    def visit(var: Variable):
+        v_id = var.unique_id
+        if mark.get(v_id, None) == 'permanent':
+            return
+        elif mark.get(v_id, None) == 'temporary':
+            raise Exception("Computational Graph cannot have cycles for backprop to work")
+
+        mark[v_id] = 'temporary'
+
+        if not var.is_leaf():
+            for p in var.parents:
+                visit(p)
+
+        mark[v_id] = 'permanent'
+
+        topo_order.append(var)
+
+    visit(variable)
+
+    topo_order.reverse()
+
+    return topo_order
 
 
 def backpropagate(variable: Variable, deriv: Any) -> None:
@@ -76,8 +100,27 @@ def backpropagate(variable: Variable, deriv: Any) -> None:
 
     No return. Should write to its results to the derivative values of each leaf through `accumulate_derivative`.
     """
-    # TODO: Implement for Task 1.4.
-    raise NotImplementedError('Need to implement for Task 1.4')
+
+    topological_order = topological_sort(variable)
+
+    derivatives = {}
+
+    derivatives[variable.unique_id] = deriv
+
+    for var in topological_order:
+        v_id = var.unique_id
+
+        dvar = derivatives.get(v_id, 0)
+
+        if var.is_leaf():
+            var.accumulate_derivative(dvar)
+            continue
+
+        if not var.is_constant():
+            pairs = var.chain_rule(dvar)
+            for parent, dparent in pairs:
+                p_id = parent.unique_id
+                derivatives[p_id] = derivatives.get(p_id, 0) + dparent
 
 
 @dataclass
