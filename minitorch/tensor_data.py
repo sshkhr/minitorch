@@ -9,7 +9,7 @@ import numpy.typing as npt
 from numpy import array, float64
 from typing_extensions import TypeAlias
 
-from .operators import prod
+from .operators import prod, zipWith, mul, sum
 
 MAX_DIMS = 32
 
@@ -42,9 +42,9 @@ def index_to_position(index: Index, strides: Strides) -> int:
     Returns:
         Position in storage
     """
-
-    # TODO: Implement for Task 2.1.
-    raise NotImplementedError('Need to implement for Task 2.1')
+    assert len(index) == len(strides)
+    position = sum(zipWith(mul)(index, strides))
+    return position
 
 
 def to_index(ordinal: int, shape: Shape, out_index: OutIndex) -> None:
@@ -60,8 +60,14 @@ def to_index(ordinal: int, shape: Shape, out_index: OutIndex) -> None:
         out_index : return index corresponding to position.
 
     """
-    # TODO: Implement for Task 2.1.
-    raise NotImplementedError('Need to implement for Task 2.1')
+    remaining_dims = ordinal
+    for i, dim_shape in enumerate(shape):
+        product = prod(shape[i:])
+        quotient = product / dim_shape
+        remainder = int(remaining_dims // quotient)
+        remaining_dims -= remainder * quotient
+        out_index[i] = remainder
+    print("Ordinal, Shape, Out Index: ", ordinal, shape, out_index)
 
 
 def broadcast_index(
@@ -227,8 +233,10 @@ class TensorData:
             range(len(self.shape))
         ), f"Must give a position to each dimension. Shape: {self.shape} Order: {order}"
 
-        # TODO: Implement for Task 2.1.
-        raise NotImplementedError('Need to implement for Task 2.1')
+        new_shape = self._shape[array(order)]
+        new_stride = self._strides[array(order)]
+        permutation = TensorData(storage=self._storage, shape=tuple(new_shape), strides=tuple(new_stride))
+        return permutation
 
     def to_string(self) -> str:
         s = ""
