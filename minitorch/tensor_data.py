@@ -89,8 +89,9 @@ def broadcast_index(
     Returns:
         None
     """
-    # TODO: Implement for Task 2.2.
-    raise NotImplementedError('Need to implement for Task 2.2')
+    strides = [prod(big_shape[i+1:]) for i in range(len(big_shape))]
+    position = index_to_position(big_index, strides)
+    to_index(position, shape, out_index)
 
 
 def shape_broadcast(shape1: UserShape, shape2: UserShape) -> UserShape:
@@ -107,8 +108,22 @@ def shape_broadcast(shape1: UserShape, shape2: UserShape) -> UserShape:
     Raises:
         IndexingError : if cannot broadcast
     """
-    # TODO: Implement for Task 2.2.
-    raise NotImplementedError('Need to implement for Task 2.2')
+    shorter_shape = len(shape1) if len(shape1) < len(shape2) else len(shape2)
+    broadcasted_shape = []
+    if shorter_shape == 0:
+        raise IndexingError("Cannot broadcast with empty shape")
+    for i in range(shorter_shape):
+        rightdim1, rightdim2 = shape1[-1-i], shape2[-1-i]
+        if rightdim1 == 1 or rightdim2 == 1:
+            broadcasted_shape.append(max(rightdim1, rightdim2))
+        elif rightdim1 == rightdim2:
+            broadcasted_shape.append(rightdim1)
+        else:
+            raise IndexingError("Cannot broadcast shapes:", shape1, shape2)
+
+    remaining_dims = shape1[-1-(i+1)::-1] if len(shape1) > len(shape2) else shape2[-1-(i+1)::-1]
+    broadcasted_shape.extend(remaining_dims)
+    return tuple(broadcasted_shape[::-1])
 
 
 def strides_from_shape(shape: UserShape) -> UserStrides:
