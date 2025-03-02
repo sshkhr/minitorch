@@ -44,7 +44,7 @@ def index_to_position(index: Index, strides: Strides) -> int:
     """
     assert len(index) == len(strides)
     position = sum(zipWith(mul)(index, strides))
-    return position
+    return int(position)
 
 
 def to_index(ordinal: int, shape: Shape, out_index: OutIndex) -> None:
@@ -67,7 +67,6 @@ def to_index(ordinal: int, shape: Shape, out_index: OutIndex) -> None:
         remainder = int(remaining_dims // quotient)
         remaining_dims -= remainder * quotient
         out_index[i] = remainder
-    print("Ordinal, Shape, Out Index: ", ordinal, shape, out_index)
 
 
 def broadcast_index(
@@ -89,9 +88,11 @@ def broadcast_index(
     Returns:
         None
     """
-    strides = [prod(big_shape[i+1:]) for i in range(len(big_shape))]
-    position = index_to_position(big_index, strides)
-    to_index(position, shape, out_index)
+    #strides = [prod(big_shape[i+1:]) for i in range(len(big_shape))]
+    #position = index_to_position(big_index, strides)
+    #to_index(position, shape, out_index)
+    for i in range(len(shape)):
+        out_index[i] = big_index[len(big_shape) - len(shape) + i] if shape[i] > 1 else 0
 
 
 def shape_broadcast(shape1: UserShape, shape2: UserShape) -> UserShape:
@@ -212,7 +213,7 @@ class TensorData:
                 raise IndexingError(f"Negative indexing for {aindex} not supported.")
 
         # Call fast indexing.
-        return index_to_position(array(index), self._strides)
+        return index_to_position(aindex, self._strides)
 
     def indices(self) -> Iterable[UserIndex]:
         lshape: Shape = array(self.shape)
