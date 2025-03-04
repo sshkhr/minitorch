@@ -264,9 +264,15 @@ def tensor_map(
         in_shape: Shape,
         in_strides: Strides,
     ) -> None:
-        # TODO: Implement for Task 2.3.
-        raise NotImplementedError('Need to implement for Task 2.3')
-
+        out_len = int(operators.prod(out_shape))
+        out_index = np.zeros(len(out_shape))
+        in_index = np.zeros(len(in_shape))
+        for out_linear_idx in range(out_len):
+            to_index(out_linear_idx, out_shape, out_index)
+            out_position = index_to_position(out_index, out_strides)
+            broadcast_index(out_index, out_shape, in_shape, in_index)
+            in_position = index_to_position(in_index, in_strides)
+            out[out_position] = fn(in_storage[in_position])
     return _map
 
 
@@ -309,8 +315,15 @@ def tensor_zip(
         b_shape: Shape,
         b_strides: Strides,
     ) -> None:
-        # TODO: Implement for Task 2.3.
-        raise NotImplementedError('Need to implement for Task 2.3')
+        out_len = int(operators.prod(out_shape))
+        out_idx, a_idx, b_idx = np.zeros(len(out_shape)), np.zeros(len(a_shape)), np.zeros(len(b_shape))
+        for out_linear_idx in range(out_len):
+            to_index(out_linear_idx, out_shape, out_idx)
+            out_pos = index_to_position(out_idx, out_strides)
+            broadcast_index(out_idx, out_shape, a_shape, a_idx)
+            broadcast_index(out_idx, out_shape, b_shape, b_idx)
+            a_pos, b_pos = index_to_position(a_idx, a_strides), index_to_position(b_idx, b_strides)
+            out[out_pos] = fn(a_storage[a_pos], b_storage[b_pos])
 
     return _zip
 
@@ -340,8 +353,21 @@ def tensor_reduce(
         a_strides: Strides,
         reduce_dim: int,
     ) -> None:
-        # TODO: Implement for Task 2.3.
-        raise NotImplementedError('Need to implement for Task 2.3')
+        len_reduce_dim = a_shape[reduce_dim]
+        out_len = int(operators.prod(out_shape))
+        out_index = np.zeros(len(out_shape))
+        in_index = np.zeros(len(a_shape))
+        for out_linear_idx in range(out_len):
+            to_index(out_linear_idx, out_shape, out_index)
+            out_position = index_to_position(out_index, out_strides)
+            broadcast_index(out_index, out_shape, a_shape, in_index)
+            in_position = index_to_position(in_index, a_strides)
+            out[out_position] = a_storage[in_position]
+            for i in range(1, len_reduce_dim):
+                out_index[reduce_dim] += 1
+                broadcast_index(out_index, out_shape, a_shape, in_index)
+                in_position = index_to_position(in_index, a_strides)
+                out[out_position] = fn(out[out_position], a_storage[in_position])
 
     return _reduce
 

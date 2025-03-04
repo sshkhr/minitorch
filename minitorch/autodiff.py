@@ -74,7 +74,7 @@ def topological_sort(variable: Variable) -> Iterable[Variable]:
 
         mark[v_id] = 'temporary'
 
-        if not var.is_leaf():
+        if not var.is_leaf() and not var.is_constant():
             for p in var.parents:
                 visit(p)
 

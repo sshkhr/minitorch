@@ -136,8 +136,8 @@ class Tensor:
 
     def _ensure_tensor(self, b: TensorLike) -> Tensor:
         "Turns a python number into a tensor with the same backend."
-        if isinstance(b, (int, float)):
-            c = Tensor.make([b], (1,), backend=self.backend)
+        if isinstance(b, (int, float)) or (hasattr(b, "dtype") and np.isscalar(b)):
+            c = Tensor.make([float(b)], (1,), backend=self.backend)
         else:
             b._type_(self.backend)
             c = b

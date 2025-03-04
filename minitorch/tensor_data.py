@@ -9,7 +9,7 @@ import numpy.typing as npt
 from numpy import array, float64
 from typing_extensions import TypeAlias
 
-from .operators import prod
+from .operators import prod, zipWith, mul, sum
 
 MAX_DIMS = 32
 
@@ -42,9 +42,9 @@ def index_to_position(index: Index, strides: Strides) -> int:
     Returns:
         Position in storage
     """
-
-    # TODO: Implement for Task 2.1.
-    raise NotImplementedError('Need to implement for Task 2.1')
+    assert len(index) == len(strides)
+    position = sum(zipWith(mul)(index, strides))
+    return int(position)
 
 
 def to_index(ordinal: int, shape: Shape, out_index: OutIndex) -> None:
@@ -60,8 +60,13 @@ def to_index(ordinal: int, shape: Shape, out_index: OutIndex) -> None:
         out_index : return index corresponding to position.
 
     """
-    # TODO: Implement for Task 2.1.
-    raise NotImplementedError('Need to implement for Task 2.1')
+    remaining_dims = ordinal
+    for i, dim_shape in enumerate(shape):
+        product = prod(shape[i:])
+        quotient = product / dim_shape
+        remainder = int(remaining_dims // quotient)
+        remaining_dims -= remainder * quotient
+        out_index[i] = remainder
 
 
 def broadcast_index(
@@ -83,8 +88,11 @@ def broadcast_index(
     Returns:
         None
     """
-    # TODO: Implement for Task 2.2.
-    raise NotImplementedError('Need to implement for Task 2.2')
+    #strides = [prod(big_shape[i+1:]) for i in range(len(big_shape))]
+    #position = index_to_position(big_index, strides)
+    #to_index(position, shape, out_index)
+    for i in range(len(shape)):
+        out_index[i] = big_index[len(big_shape) - len(shape) + i] if shape[i] > 1 else 0
 
 
 def shape_broadcast(shape1: UserShape, shape2: UserShape) -> UserShape:
@@ -101,8 +109,22 @@ def shape_broadcast(shape1: UserShape, shape2: UserShape) -> UserShape:
     Raises:
         IndexingError : if cannot broadcast
     """
-    # TODO: Implement for Task 2.2.
-    raise NotImplementedError('Need to implement for Task 2.2')
+    shorter_shape = len(shape1) if len(shape1) < len(shape2) else len(shape2)
+    broadcasted_shape = []
+    if shorter_shape == 0:
+        raise IndexingError("Cannot broadcast with empty shape")
+    for i in range(shorter_shape):
+        rightdim1, rightdim2 = shape1[-1-i], shape2[-1-i]
+        if rightdim1 == 1 or rightdim2 == 1:
+            broadcasted_shape.append(max(rightdim1, rightdim2))
+        elif rightdim1 == rightdim2:
+            broadcasted_shape.append(rightdim1)
+        else:
+            raise IndexingError("Cannot broadcast shapes:", shape1, shape2)
+
+    remaining_dims = shape1[-1-(i+1)::-1] if len(shape1) > len(shape2) else shape2[-1-(i+1)::-1]
+    broadcasted_shape.extend(remaining_dims)
+    return tuple(broadcasted_shape[::-1])
 
 
 def strides_from_shape(shape: UserShape) -> UserStrides:
@@ -191,7 +213,7 @@ class TensorData:
                 raise IndexingError(f"Negative indexing for {aindex} not supported.")
 
         # Call fast indexing.
-        return index_to_position(array(index), self._strides)
+        return index_to_position(aindex, self._strides)
 
     def indices(self) -> Iterable[UserIndex]:
         lshape: Shape = array(self.shape)
@@ -227,8 +249,10 @@ class TensorData:
             range(len(self.shape))
         ), f"Must give a position to each dimension. Shape: {self.shape} Order: {order}"
 
-        # TODO: Implement for Task 2.1.
-        raise NotImplementedError('Need to implement for Task 2.1')
+        new_shape = self._shape[array(order)]
+        new_stride = self._strides[array(order)]
+        permutation = TensorData(storage=self._storage, shape=tuple(new_shape), strides=tuple(new_stride))
+        return permutation
 
     def to_string(self) -> str:
         s = ""
