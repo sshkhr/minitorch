@@ -306,8 +306,22 @@ def _tensor_matrix_multiply(
     a_batch_stride = a_strides[0] if a_shape[0] > 1 else 0
     b_batch_stride = b_strides[0] if b_shape[0] > 1 else 0
 
-    # TODO: Implement for Task 3.2.
-    raise NotImplementedError('Need to implement for Task 3.2')
+    assert a_shape[-1] == b_shape[-2]
+
+    for out_linear_idx in prange(len(out)):
+        out_idx, a_idx, b_idx = np.zeros(len(out_shape)), np.zeros(len(a_shape)), np.zeros(len(b_shape))
+        to_index(out_linear_idx, out_shape, out_idx)
+        out_position = index_to_position(out_idx, out_strides)
+        row_idx, col_idx = out_idx[-2], out_idx[-1]
+        dot_product = 0.0
+        for i in range(0, a_shape[-1]):
+            a_idx[-2], a_idx[-1] = row_idx, i
+            b_idx[-2], b_idx[-1] = i, col_idx
+            broadcast_index(out_idx[:-2], out_shape[:-2], a_shape[:-2], a_idx[:-2])
+            broadcast_index(out_idx[:-2], out_shape[:-2], b_shape[:-2], b_idx[:-2])
+            a_pos, b_pos = index_to_position(a_idx, a_strides), index_to_position(b_idx, b_strides)
+            dot_product += a_storage[a_pos] * b_storage[b_pos]
+        out[out_position] = dot_product
 
 
 tensor_matrix_multiply = njit(parallel=True, fastmath=True)(_tensor_matrix_multiply)
