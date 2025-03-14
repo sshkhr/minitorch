@@ -158,7 +158,7 @@ def tensor_map(
         out_position = index_to_position(out_index, out_strides)
         broadcast_index(out_index, out_shape, in_shape, in_index)
         in_position = index_to_position(in_index, in_strides)
-        out[out_position] = fn[in_storage[in_position]]
+        out[out_position] = fn(in_storage[in_position])
 
     return cuda.jit()(_map)  # type: ignore
 
@@ -236,20 +236,23 @@ def _sum_practice(out: Storage, a: Storage, size: int) -> None:
     i = cuda.blockIdx.x * cuda.blockDim.x + cuda.threadIdx.x
     pos = cuda.threadIdx.x
 
-    if i < len(a) and pos < BLOCK_DIM:
+    cache[pos] = 0.0
+
+    if i < size:
         cache[pos] = a[i]
 
-        cuda.syncthreads()
+    cuda.syncthreads()
 
-        s = 1
-        while s < cuda.blockDim.x:
-            if pos % (2 * s) == 0 and pos + s < cuda.blockDim.x:
+    s = 1
+    while s < cuda.blockDim.x:
+        if pos % (2 * s) == 0 and pos + s < cuda.blockDim.x:
+            if pos + s < BLOCK_DIM and i + s < size:
                 cache[pos] += cache[pos + s]
-            s *= 2
-            cuda.syncthreads()
+        cuda.syncthreads()
+        s *= 2
 
-        if pos == 0:
-            out[cuda.blockIdx.x] = cache[pos]
+    if pos == 0:
+        out[cuda.blockIdx.x] = cache[pos]
 
 
 jit_sum_practice = cuda.jit()(_sum_practice)
