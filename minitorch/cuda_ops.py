@@ -126,7 +126,7 @@ class CudaOps(TensorOps):
 
 def tensor_map(
     fn: Callable[[float], float]
-) -> Callable[[Storage, Shape, Strides, Storage, Shape, Strides], None]:
+) -> Callable[[Storage, Shape, Strides, int, Storage, Shape, Strides], None]:
     """
     CUDA higher-order tensor map function. ::
 
@@ -150,15 +150,17 @@ def tensor_map(
         in_strides: Strides,
     ) -> None:
 
-        out_index = cuda.local.array(MAX_DIMS, numba.int32)
-        in_index = cuda.local.array(MAX_DIMS, numba.int32)
         i = cuda.blockIdx.x * cuda.blockDim.x + cuda.threadIdx.x
 
-        to_index(i, out_shape, out_index)
-        out_position = index_to_position(out_index, out_strides)
-        broadcast_index(out_index, out_shape, in_shape, in_index)
-        in_position = index_to_position(in_index, in_strides)
-        out[out_position] = fn(in_storage[in_position])
+        if i < out_size:
+            out_index = cuda.local.array(MAX_DIMS, numba.int32)
+            in_index = cuda.local.array(MAX_DIMS, numba.int32)
+
+            to_index(i, out_shape, out_index)
+            out_position = index_to_position(out_index, out_strides)
+            broadcast_index(out_index, out_shape, in_shape, in_index)
+            in_position = index_to_position(in_index, in_strides)
+            out[out_position] = fn(in_storage[in_position])
 
     return cuda.jit()(_map)  # type: ignore
 
@@ -166,7 +168,7 @@ def tensor_map(
 def tensor_zip(
     fn: Callable[[float, float], float]
 ) -> Callable[
-    [Storage, Shape, Strides, Storage, Shape, Strides, Storage, Shape, Strides], None
+    [Storage, Shape, Strides, int, Storage, Shape, Strides, Storage, Shape, Strides], None
 ]:
     """
     CUDA higher-order tensor zipWith (or map2) function ::
@@ -194,17 +196,19 @@ def tensor_zip(
         b_strides: Strides,
     ) -> None:
 
-        out_idx = cuda.local.array(MAX_DIMS, numba.int32)
-        a_idx = cuda.local.array(MAX_DIMS, numba.int32)
-        b_idx = cuda.local.array(MAX_DIMS, numba.int32)
         i = cuda.blockIdx.x * cuda.blockDim.x + cuda.threadIdx.x
 
-        to_index(i, out_shape, out_idx)
-        out_pos = index_to_position(out_idx, out_strides)
-        broadcast_index(out_idx, out_shape, a_shape, a_idx)
-        broadcast_index(out_idx, out_shape, b_shape, b_idx)
-        a_pos, b_pos = index_to_position(a_idx, a_strides), index_to_position(b_idx, b_strides)
-        out[out_pos] = fn(a_storage[a_pos], b_storage[b_pos])
+        if i < out_size:
+            out_idx = cuda.local.array(MAX_DIMS, numba.int32)
+            a_idx = cuda.local.array(MAX_DIMS, numba.int32)
+            b_idx = cuda.local.array(MAX_DIMS, numba.int32)
+
+            to_index(i, out_shape, out_idx)
+            out_pos = index_to_position(out_idx, out_strides)
+            broadcast_index(out_idx, out_shape, a_shape, a_idx)
+            broadcast_index(out_idx, out_shape, b_shape, b_idx)
+            a_pos, b_pos = index_to_position(a_idx, a_strides), index_to_position(b_idx, b_strides)
+            out[out_pos] = fn(a_storage[a_pos], b_storage[b_pos])
 
     return cuda.jit()(_zip)  # type: ignore
 
@@ -236,21 +240,24 @@ def _sum_practice(out: Storage, a: Storage, size: int) -> None:
     i = cuda.blockIdx.x * cuda.blockDim.x + cuda.threadIdx.x
     pos = cuda.threadIdx.x
 
+    # Initialize cache
     cache[pos] = 0.0
 
+    # Load data into shared memory
     if i < size:
         cache[pos] = a[i]
 
     cuda.syncthreads()
 
-    s = 1
-    while s < cuda.blockDim.x:
-        if pos % (2 * s) == 0 and pos + s < cuda.blockDim.x:
-            if pos + s < BLOCK_DIM and i + s < size:
-                cache[pos] += cache[pos + s]
+    # Perform parallel reduction
+    s = BLOCK_DIM // 2
+    while s > 0:
+        if pos < s:
+            cache[pos] += cache[pos + s]
         cuda.syncthreads()
-        s *= 2
+        s //= 2
 
+    # Write result back to global memory
     if pos == 0:
         out[cuda.blockIdx.x] = cache[pos]
 
@@ -337,9 +344,39 @@ def _mm_practice(out: Storage, a: Storage, b: Storage, size: int) -> None:
         b (Storage): storage for `b` tensor.
         size (int): size of the square
     """
-    BLOCK_DIM = 32
-    # TODO: Implement for Task 3.3.
-    raise NotImplementedError('Need to implement for Task 3.3')
+    # BLOCK_DIM = 32
+
+    sA = cuda.shared.array(shape=(THREADS_PER_BLOCK, THREADS_PER_BLOCK), dtype=numba.float32)
+    sB = cuda.shared.array(shape=(THREADS_PER_BLOCK, THREADS_PER_BLOCK), dtype=numba.float32)
+
+    x, y = cuda.grid(2)
+
+    tx = cuda.threadIdx.x
+    ty = cuda.threadIdx.y
+    bpg = cuda.gridDim.x 
+
+    tmp = numba.float32(0.)
+    for i in range(bpg):
+        # Preload data into shared memory
+        sA[ty, tx] = 0
+        sB[ty, tx] = 0
+        if y < a.shape[0] and (tx + i * THREADS_PER_BLOCK) < a.shape[1]:
+            sA[ty, tx] = a[y, tx + i * THREADS_PER_BLOCK]
+        if x < b.shape[1] and (ty + i * THREADS_PER_BLOCK) < a.shape[0]:
+            sB[ty, tx] = b[ty + i * THREADS_PER_BLOCK, x]
+
+        # Wait until all threads finish preloading
+        cuda.syncthreads()
+
+        # Computes partial product on the shared memory
+        for j in range(THREADS_PER_BLOCK):
+            tmp += sA[ty, j] * sB[j, tx]
+
+        # Wait until all threads finish computing
+        cuda.syncthreads()
+
+    if y < size and x < size:
+        out[y, x] = tmp
 
 
 jit_mm_practice = cuda.jit()(_mm_practice)
