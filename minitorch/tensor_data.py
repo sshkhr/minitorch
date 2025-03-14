@@ -42,8 +42,10 @@ def index_to_position(index: Index, strides: Strides) -> int:
     Returns:
         Position in storage
     """
-    assert len(index) == len(strides)
-    position = sum(zipWith(mul)(index, strides))
+    # ------- Commented out for Module 3 -----
+    # assert len(index) == len(strides)
+    # position = sum(zipWith(mul)(index, strides)) 
+    position = np.sum(index * strides)
     return int(position)
 
 
@@ -60,13 +62,26 @@ def to_index(ordinal: int, shape: Shape, out_index: OutIndex) -> None:
         out_index : return index corresponding to position.
 
     """
-    remaining_dims = ordinal
-    for i, dim_shape in enumerate(shape):
-        product = prod(shape[i:])
-        quotient = product / dim_shape
-        remainder = int(remaining_dims // quotient)
-        remaining_dims -= remainder * quotient
-        out_index[i] = remainder
+
+    # ------- Commented out for Module 3 -----
+    # remaining_dims = ordinal
+    # for i, dim_shape in enumerate(shape):
+        # product = prod(shape[i:])
+        # quotient = product / dim_shape
+        # remainder = int(remaining_dims // quotient)
+        # remaining_dims -= remainder * quotient
+        # out_index[i] = remainder
+
+    n = len(shape)
+    strides = np.empty(n, dtype=np.int64)
+
+    # Build strides array in reverse
+    strides[n - 1] = 1
+    for i in range(n - 2, -1, -1):
+        strides[i] = strides[i + 1] * shape[i + 1]
+
+    for i in range(n):
+        out_index[i] = (ordinal // strides[i]) % shape[i]
 
 
 def broadcast_index(
@@ -88,9 +103,9 @@ def broadcast_index(
     Returns:
         None
     """
-    #strides = [prod(big_shape[i+1:]) for i in range(len(big_shape))]
-    #position = index_to_position(big_index, strides)
-    #to_index(position, shape, out_index)
+    # strides = [prod(big_shape[i+1:]) for i in range(len(big_shape))]
+    # position = index_to_position(big_index, strides)
+    # to_index(position, shape, out_index)
     for i in range(len(shape)):
         out_index[i] = big_index[len(big_shape) - len(shape) + i] if shape[i] > 1 else 0
 
